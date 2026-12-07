@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html lang="ru" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HoneyCraft — Твой уютный медовый мир в Minecraft</title>
+    
+    <!-- Подключение Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Подключение шрифтов с поддержкой кириллицы: Press Start 2P для пиксельных акцентов и Rubik для основного текста -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Иконки FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Rubik', 'sans-serif'],
+                        pixel: ['"Press Start 2P"', 'monospace'],
+                    },
+                    colors: {
+                        honey: {
+                            300: '#FCD34D',
+                            400: '#FBBF24',
+                            500: '#F59E0B',
+                            600: '#D97706',
+                            900: '#451A03',
+                        },
+                        forest: {
+                            800: '#1C1917',
+                            900: '#120E0A',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Базовые стили для идеального отображения и плавности */
+        body {
+            background-color: #1a120b;
+            color: #fef3c7;
+            overflow-x: hidden;
+        }
+
+        /* Полноэкранный фиксированный Canvas на фоне */
+        #bg-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+            pointer-events: none; /* Пропускаем клики сквозь канвас к интерфейсу, но ловим события на window */
+        }
+
+        /* Стили стеклянных карточек (Glassmorphism) */
+        .glass-card {
+            background: rgba(28, 20, 14, 0.62);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(251, 191, 36, 0.22);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.35);
+            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .glass-card:hover {
+            border-color: rgba(251, 191, 36, 0.5);
+            box-shadow: 0 12px 40px 0 rgba(245, 158, 11, 0.15);
+        }
+
+        /* Пиксельная кнопка в стиле Minecraft */
+        .mc-btn {
+            position: relative;
+            transition: all 0.15s ease;
+            box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.3), inset 0 2px 0 rgba(255, 255, 255, 0.35);
+        }
+
+        .mc-btn:active {
+            transform: translateY(2px);
+            box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+        }
+
+        /* Плавное парение для декоративных элементов UI */
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: floatSlow 4s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-amber-500 selection:text-stone-900">
+
+    <!-- Интерактивный фон на HTML5 Canvas -->
+    <canvas id="bg-canvas"></canvas>
+
+    <!-- Всплывающее уведомление (Toast) вместо alert() -->
+    <div id="toast-notification" class="fixed bottom-6 right-6 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="glass-card px-5 py-3.5 rounded-2xl flex items-center gap-3 border-amber-400/60 bg-stone-900/90 shadow-2xl">
+            <div class="w-8 h-8 rounded-xl bg-amber-500/20 flex items-center justify-center text-amber-400">
+                <i class="fa-solid fa-check"></i>
+            </div>
+            <div>
+                <p id="toast-title" class="text-sm font-semibold text-amber-100">Успешно!</p>
+                <p id="toast-message" class="text-xs text-amber-200/80">IP сервера скопирован в буфер обмена</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Основной контент поверх Canvas -->
+    <div class="relative z-10 flex flex-col min-h-screen">
+
+        <!-- 1. Навигация (Header) -->
+        <header class="sticky top-0 z-40 px-4 sm:px-6 pt-4">
+            <nav class="max-w-6xl mx-auto glass-card rounded-2xl px-4 sm:px-6 py-3.5 flex items-center justify-between">
+                <!-- Логотип -->
+                <a href="#" class="flex items-center gap-3 group">
+                    <!-- SVG Пиксельная пчелка-логотип -->
+                    <div class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center group-hover:scale-105 transition-transform">
+                        <svg width="26" height="26" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+                            <!-- Крылышки -->
+                            <rect x="5" y="2" width="3" height="2" fill="#E0F2FE" fill-opacity="0.85"/>
+                            <rect x="9" y="2" width="3" height="2" fill="#E0F2FE" fill-opacity="0.85"/>
+                            <!-- Тело -->
+                            <rect x="3" y="4" width="10" height="8" rx="1" fill="#FBBF24"/>
+                            <!-- Полоски -->
+                            <rect x="6" y="4" width="2" height="8" fill="#451A03"/>
+                            <rect x="10" y="4" width="2" height="8" fill="#451A03"/>
+                            <!-- Глазки -->
+                            <rect x="2" y="6" width="2" height="3" fill="#1E293B"/>
+                            <rect x="2" y="6" width="1" height="1" fill="#38BDF8"/>
+                            <!-- Усики -->
+                            <rect x="1" y="4" width="2" height="1" fill="#451A03"/>
+                            <rect x="1" y="9" width="2" height="1" fill="#451A03"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <span class="font-pixel text-sm sm:text-base text-amber-300 tracking-tight block">HoneyCraft</span>
+                        <span class="text-[11px] text-amber-200/70 hidden sm:block">Java & Bedrock 1.21+</span>
+                    </div>
+                </a>
+
+                <!-- Навигационные ссылки (Desktop) -->
+                <div class="hidden md:flex items-center gap-7 text-sm font-medium text-amber-100/90">
+                    <a href="#about" class="hover:text-amber-400 transition-colors">О мире</a>
+                    <a href="#features" class="hover:text-amber-400 transition-colors">Особенности</a>
+                    <a href="#atmosphere" class="hover:text-amber-400 transition-colors">Атмосфера</a>
+                    <a href="#join" class="hover:text-amber-400 transition-colors">Как зайти</a>
+                </div>
+
+                <!-- Кнопка копирования IP -->
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <button onclick="copyServerIP()" class="mc-btn bg-amber-500 hover:bg-amber-400 text-stone-950 font-semibold text-xs sm:text-sm px-3.5 sm:px-4 py-2.5 rounded-xl flex items-center gap-2 cursor-pointer" title="Нажми, чтобы скопировать IP">
+                        <i class="fa-regular fa-copy"></i>
+                        <span class="font-mono tracking-wide">play.honeycraft.ru</span>
+                    </button>
+                </div>
+            </nav>
+        </header>
+
+        <!-- 2. Главный экран (Hero Section) -->
+        <main class="flex-grow">
+            <section id="about" class="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-16 sm:pt-20 sm:pb-24 text-center">
+                <!-- Бейдж онлайна -->
+                <div class="inline-flex items-center gap-2.5 glass-card px-4 py-2 rounded-full mb-8 animate-float">
+                    <span class="relative flex h-2.5 w-2.5">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                    </span>
+                    <span class="text-xs sm:text-sm font-medium text-amber-100">
+                        Сейчас в улье: <strong id="online-counter" class="text-amber-300 font-bold">142</strong> пчеловода
+                    </span>
+                    <span class="text-amber-500/50">|</span>
+                    <span class="text-xs text-amber-200/80">Сезон IV «Медовый рассвет»</span>
+                </div>
+
+                <!-- Главный заголовок -->
+                <h1 class="font-pixel text-2xl sm:text-4xl lg:text-5xl text-amber-300 leading-relaxed sm:leading-snug max-w-4xl mx-auto drop-shadow-[0_4px_12px_rgba(0,0,0,0.6)] mb-6">
+                    Твой уютный медовый мир в Minecraft
+                </h1>
+
+                <!-- Подзаголовок -->
+                <p class="text-base sm:text-lg lg:text-xl text-amber-100/90 max-w-2xl mx-auto leading-relaxed mb-10 font-normal">
+                    Ламповое ванильное выживание без приватов, гриферов и агрессивного доната. Строй пасеки, вари целебный мёд, объединяйся в города и отдыхай душой.
+                </p>
+
+                <!-- Кнопки действий -->
+                <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+                    <a href="#join" class="mc-btn w-full sm:w-auto bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold px-8 py-4 rounded-2xl text-base flex items-center justify-center gap-3 shadow-lg shadow-amber-500/20">
+                        <i class="fa-solid fa-play"></i>
+                        <span>Начать играть</span>
+                    </a>
+                    <a href="#atmosphere" class="glass-card w-full sm:w-auto hover:bg-stone-800/70 text-amber-100 font-semibold px-8 py-4 rounded-2xl text-base flex items-center justify-center gap-3">
+                        <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i>
+                        <span>Настроить атмосферу</span>
+                    </a>
+                </div>
+
+                <!-- Подсказка об интерактивности фона -->
+                <p class="mt-8 text-xs text-amber-200/60 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-computer-mouse text-amber-400/80"></i>
+                    <span>Кликни в любое свободное место экрана, чтобы выпустить новую пчелку или пыльцу</span>
+                </p>
+            </section>
+
+            <!-- 3. Особенности сервера (Features) -->
+            <section id="features" class="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
+                <div class="text-center mb-12">
+                    <span class="font-pixel text-xs text-amber-400 uppercase tracking-widest block mb-3">Почему мы?</span>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-amber-100">Механики, созданные с любовью</h2>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <!-- Карточка 1 -->
+                    <div class="glass-card rounded-3xl p-6 flex flex-col justify-between group">
+                        <div>
+                            <div class="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-2xl mb-5 group-hover:scale-110 transition-transform">
+                                🍯
+                            </div>
+                            <h3 class="text-lg font-bold text-amber-200 mb-2.5">Пчеловодство и медоварение</h3>
+                            <p class="text-sm text-amber-100/80 leading-relaxed">
+                                Выводи редкие породы пчёл, собирай цветочную пыльцу и вари десятки сортов мёда с уникальными приятными эффектами.
+                            </p>
+                        </div>
+                        <div class="mt-5 pt-4 border-t border-amber-500/15 flex items-center justify-between text-xs text-amber-400/90">
+                            <span>Более 25 рецептов</span>
+                            <i class="fa-solid fa-arrow-right opacity-70"></i>
+                        </div>
+                    </div>
+
+                    <!-- Карточка 2 -->
+                    <div class="glass-card rounded-3xl p-6 flex flex-col justify-between group">
+                        <div>
+                            <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-2xl mb-5 group-hover:scale-110 transition-transform">
+                                🏡
+                            </div>
+                            <h3 class="text-lg font-bold text-amber-200 mb-2.5">Уютные города и экономика</h3>
+                            <p class="text-sm text-amber-100/80 leading-relaxed">
+                                Никаких уродливых коробок и приватов. Игроки сами строят дороги, рынки на спавне и торгуют за медовые соты и алмазы.
+                            </p>
+                        </div>
+                        <div class="mt-5 pt-4 border-t border-amber-500/15 flex items-center justify-between text-xs text-emerald-400/90">
+                            <span>Честная торговля</span>
+                            <i class="fa-solid fa-arrow-right opacity-70"></i>
+                        </div>
+                    </div>
+
+                    <!-- Карточка 3 -->
+                    <div class="glass-card rounded-3xl p-6 flex flex-col justify-between group">
+                        <div>
+                            <div class="w-12 h-12 rounded-2xl bg-rose-500/20 border border-rose-400/30 flex items-center justify-center text-2xl mb-5 group-hover:scale-110 transition-transform">
+                                🛡️
+                            </div>
+                            <h3 class="text-lg font-bold text-amber-200 mb-2.5">Без Pay-to-Win</h3>
+                            <p class="text-sm text-amber-100/80 leading-relaxed">
+                                У нас нельзя купить креатив, админку или вещи, ломающие баланс. Все игроки находятся в абсолютно равных условиях.
+                            </p>
+                        </div>
+                        <div class="mt-5 pt-4 border-t border-amber-500/15 flex items-center justify-between text-xs text-rose-300/90">
+                            <span>Только косметика</span>
+                            <i class="fa-solid fa-arrow-right opacity-70"></i>
+                        </div>
+                    </div>
+
+                    <!-- Карточка 4 -->
+                    <div class="glass-card rounded-3xl p-6 flex flex-col justify-between group">
+                        <div>
+                            <div class="w-12 h-12 rounded-2xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-2xl mb-5 group-hover:scale-110 transition-transform">
+                                🎙️
+                            </div>
+                            <h3 class="text-lg font-bold text-amber-200 mb-2.5">Голосовой чат и эмоции</h3>
+                            <p class="text-sm text-amber-100/80 leading-relaxed">
+                                Поддержка Plasmo Voice и Emotecraft! Общайся с соседями прямо в игре, устраивай посиделки у костра и концерты.
+                            </p>
+                        </div>
+                        <div class="mt-5 pt-4 border-t border-amber-500/15 flex items-center justify-between text-xs text-sky-300/90">
+                            <span>Живое общение</span>
+                            <i class="fa-solid fa-arrow-right opacity-70"></i>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. Интерактивный блок: Управление атмосферой Canvas -->
+            <section id="atmosphere" class="max-w-5xl mx-auto px-4 sm:px-6 py-12">
+                <div class="glass-card rounded-3xl p-6 sm:p-10 relative overflow-hidden">
+                    <div class="flex flex-col lg:flex-row items-center justify-between gap-8">
+                        <div class="text-center lg:text-left max-w-xl">
+                            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-amber-500/20 text-amber-300 text-xs font-semibold mb-3">
+                                <i class="fa-solid fa-sun"></i>
+                                <span>Интерактивный мир</span>
+                            </div>
+                            <h2 class="text-2xl sm:text-3xl font-bold text-amber-100 mb-3">
+                                Смена времени суток на пасеке
+                            </h2>
+                            <p class="text-sm sm:text-base text-amber-100/80 leading-relaxed">
+                                Наблюдай, как меняется настроение нашего мира. Днём пчёлки активно собирают нектар под тёплым солнцем, на закате небо окрашивается в янтарь, а ночью лужайку освещают светлячки.
+                            </p>
+                        </div>
+
+                        <!-- Кнопки переключения времени суток и спавна пчел -->
+                        <div class="flex flex-col gap-3 w-full sm:w-auto">
+                            <div class="grid grid-cols-3 gap-2 p-1.5 rounded-2xl bg-stone-950/60 border border-amber-500/20">
+                                <button onclick="setTimeOfDay('morning')" id="btn-morning" class="time-btn px-4 py-3 rounded-xl text-xs sm:text-sm font-semibold flex flex-col items-center gap-1.5 transition-all cursor-pointer bg-amber-500 text-stone-950 shadow-md">
+                                    <i class="fa-solid fa-sun text-base"></i>
+                                    <span>Утро</span>
+                                </button>
+                                <button onclick="setTimeOfDay('sunset')" id="btn-sunset" class="time-btn px-4 py-3 rounded-xl text-xs sm:text-sm font-semibold flex flex-col items-center gap-1.5 transition-all cursor-pointer text-amber-200/80 hover:text-amber-100">
+                                    <i class="fa-solid fa-cloud-sun text-base"></i>
+                                    <span>Закат</span>
+                                </button>
+                                <button onclick="setTimeOfDay('night')" id="btn-night" class="time-btn px-4 py-3 rounded-xl text-xs sm:text-sm font-semibold flex flex-col items-center gap-1.5 transition-all cursor-pointer text-amber-200/80 hover:text-amber-100">
+                                    <i class="fa-solid fa-moon text-base"></i>
+                                    <span>Ночь</span>
+                                </button>
+                            </div>
+
+                            <button onclick="spawnBeeBurst()" class="mc-btn bg-stone-800 hover:bg-stone-700 text-amber-300 border border-amber-400/30 py-3 px-5 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer">
+                                <span>🐝 Выпустить ещё пчёлок</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 5. Как присоединиться (3 шага + форма заявки в вайтлист) -->
+            <section id="join" class="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-20">
+                <div class="text-center mb-12">
+                    <span class="font-pixel text-xs text-amber-400 uppercase tracking-widest block mb-3">Начни приключение</span>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-amber-100">Как залететь в наш улей?</h2>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                    <!-- Левая колонка: 3 шага -->
+                    <div class="lg:col-span-7 space-y-4">
+                        <!-- Шаг 1 -->
+                        <div class="glass-card rounded-2xl p-5 sm:p-6 flex items-start gap-4">
+                            <div class="w-10 h-10 rounded-xl bg-amber-500 text-stone-950 font-pixel text-sm flex items-center justify-center shrink-0 mt-0.5">
+                                1
+                            </div>
+                            <div>
+                                <h3 class="text-lg font-bold text-amber-200 mb-1">Запусти Minecraft 1.21+</h3>
+                                <p class="text-sm text-amber-100/80">
+                                    Подойдёт как лицензионный лаунчер, так и любой пиратский (TL, Prism, Legacy). Никаких обязательных модов устанавливать не нужно!
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Шаг 2 -->
+                        <div class="glass-card rounded-2xl p-5 sm:p-6 flex items-start gap-4">
+                            <div class="w-10 h-10 rounded-xl bg-amber-500 text-stone-950 font-pixel text-sm flex items-center justify-center shrink-0 mt-0.5">
+                                2
+                            </div>
+                            <div>
+                                <h3 class="text-lg font-bold text-amber-200 mb-1">Оставь заявку в вайтлист</h3>
+                                <p class="text-sm text-amber-100/80">
+                                    Мы бережём покой игроков, поэтому вход на сервер по бесплатной заявке. Модераторы одобряют анкеты за 5–10 минут.
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Шаг 3 -->
+                        <div class="glass-card rounded-2xl p-5 sm:p-6 flex items-start gap-4">
+                            <div class="w-10 h-10 rounded-xl bg-amber-500 text-stone-950 font-pixel text-sm flex items-center justify-center shrink-0 mt-0.5">
+                                3
+                            </div>
+                            <div class="w-full">
+                                <h3 class="text-lg font-bold text-amber-200 mb-1">Подключайся по IP</h3>
+                                <p class="text-sm text-amber-100/80 mb-3">
+                                    Добавь сервер в сетевой игре и отправляйся искать место для своей первой пасеки:
+                                </p>
+                                <div class="flex items-center justify-between bg-stone-950/70 border border-amber-500/30 rounded-xl px-4 py-2.5">
+                                    <code class="text-amber-300 font-mono text-sm sm:text-base">play.honeycraft.ru</code>
+                                    <button onclick="copyServerIP()" class="text-xs bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 px-3 py-1.5 rounded-lg font-medium transition-colors cursor-pointer">
+                                        Скопировать
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Правая колонка: Форма заявки в вайтлист -->
+                    <div class="lg:col-span-5">
+                        <div class="glass-card rounded-3xl p-6 sm:p-8 border-amber-400/30">
+                            <h3 class="text-xl font-bold text-amber-200 mb-2">Быстрая проходка</h3>
+                            <p class="text-xs sm:text-sm text-amber-100/75 mb-6">
+                                Заполни мини-анкету, чтобы мы добавили твой ник в белый список улья.
+                            </p>
+
+                            <form id="whitelist-form" onsubmit="handleWhitelistSubmit(event)" class="space-y-4">
+                                <div>
+                                    <label for="mc-nick" class="block text-xs font-medium text-amber-200 mb-1.5">Твой ник в Minecraft *</label>
+                                    <input type="text" id="mc-nick" required placeholder="Например: HoneyBee_2026" 
+                                        class="w-full bg-stone-950/70 border border-amber-500/25 focus:border-amber-400 rounded-xl px-4 py-3 text-sm text-amber-100 placeholder-amber-200/30 outline-none transition-colors">
+                                </div>
+
+                                <div>
+                                    <label for="discord-tag" class="block text-xs font-medium text-amber-200 mb-1.5">Discord или Telegram *</label>
+                                    <input type="text" id="discord-tag" required placeholder="@username" 
+                                        class="w-full bg-stone-950/70 border border-amber-500/25 focus:border-amber-400 rounded-xl px-4 py-3 text-sm text-amber-100 placeholder-amber-200/30 outline-none transition-colors">
+                                </div>
+
+                                <div>
+                                    <label for="play-style" class="block text-xs font-medium text-amber-200 mb-1.5">Чем любишь заниматься в игре?</label>
+                                    <select id="play-style" 
+                                        class="w-full bg-stone-950/70 border border-amber-500/25 focus:border-amber-400 rounded-xl px-4 py-3 text-sm text-amber-100 outline-none transition-colors">
+                                        <option value="build">Строить красивые домики и пасеки</option>
+                                        <option value="explore">Исследовать мир и собирать ресурсы</option>
+                                        <option value="redstone">Делать фермы и редстоун-механизмы</option>
+                                        <option value="social">Общаться, торговать и участвовать в ивентах</option>
+                                    </select>
+                                </div>
+
+                                <button type="submit" class="mc-btn w-full bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold py-3.5 rounded-xl text-sm flex items-center justify-center gap-2 mt-2 cursor-pointer">
+                                    <i class="fa-solid fa-paper-plane"></i>
+                                    <span>Отправить заявку бесплатно</span>
+                                </button>
+                            </form>
+
+                            <!-- Сообщение об успешной отправке (скрыто по умолчанию) -->
+                            <div id="whitelist-success" class="hidden text-center py-6 space-y-3">
+                                <div class="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-400 text-2xl flex items-center justify-center mx-auto">
+                                    <i class="fa-solid fa-check"></i>
+                                </div>
+                                <h4 class="text-lg font-bold text-amber-200">Заявка принята!</h4>
+                                <p class="text-sm text-amber-100/80">
+                                    Пчёлки уже несут твою анкету модераторам. Мы напишем тебе в течение пары минут!
+                                </p>
+                                <button onclick="resetWhitelistForm()" class="text-xs text-amber-400 hover:underline pt-2 cursor-pointer">
+                                    Отправить ещё одну заявку
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- 6. Подвал (Footer) -->
+        <footer class="mt-auto border-t border-amber-500/15 bg-stone-950/70 backdrop-blur-md">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <span class="font-pixel text-xs text-amber-400">HoneyCraft</span>
+                    <span class="text-xs text-amber-200/50">© 2026 Все права защищены</span>
+                </div>
+
+                <!-- Соцсети -->
+                <div class="flex items-center gap-4">
+                    <a href="#join" onclick="showToast('Discord', 'Присоединяйся к нашему Discord-серверу!')" class="w-9 h-9 rounded-xl glass-card flex items-center justify-center text-amber-200 hover:text-amber-400 transition-colors" aria-label="Discord">
+                        <i class="fa-brands fa-discord"></i>
+                    </a>
+                    <a href="#join" onclick="showToast('Telegram', 'Наш уютный канал в Telegram: @honeycraft_mc')" class="w-9 h-9 rounded-xl glass-card flex items-center justify-center text-amber-200 hover:text-amber-400 transition-colors" aria-label="Telegram">
+                        <i class="fa-brands fa-telegram"></i>
+                    </a>
+                    <a href="#join" onclick="showToast('VK', 'Группа ВКонтакте: vk.com/honeycraft_mc')" class="w-9 h-9 rounded-xl glass-card flex items-center justify-center text-amber-200 hover:text-amber-400 transition-colors" aria-label="VK">
+                        <i class="fa-brands fa-vk"></i>
+                    </a>
+                </div>
+
+                <p class="text-[11px] text-amber-200/40 text-center sm:text-right">
+                    Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
+                </p>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Логика фоновой Canvas-анимации и интерактива -->
+    <script>
+        /**
+         * ============================================================================
+         * 1. ИНТЕРАКТИВНЫЙ ФОНОВЫЙ CANVAS: ПИКСЕЛЬНЫЕ ПЧЕЛКИ, ОБЛАКА, ЛУЖАЙКА И ПЫЛЬЦА
+         * ============================================================================
+         */
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let dpr = window.devicePixelRatio || 1;
+
+        // Текущая тема времени суток: 'morning' | 'sunset' | 'night'
+        let currentTheme = 'morning';
+
+        // Палитры неба и окружения для каждого времени суток
+        const themes = {
+            morning: {
+                skyTop: '#291d12',      // Теплый глубокий кофейно-янтарный верх (для читаемости хедера)
+                skyMid: '#78350f',      // Медовый горизонт
+                skyBottom: '#d97706',   // Золотистый рассвет
+                sunColor: 'rgba(253, 224, 71, 0.25)',
+                sunCore: 'rgba(254, 240, 138, 0.7)',
+                cloudColor: 'rgba(254, 243, 199, 0.14)',
+                hillFar: '#3f2e1d',
+                hillNear: '#271c12',
+                particleColor: '#fde047', // Золотая пыльца
+                showStars: false
+            },
+            sunset: {
+                skyTop: '#1e1018',      // Глубокий сливово-вечерний верх
+                skyMid: '#7c2d12',      // Насыщенный закатный оранжевый
+                skyBottom: '#ea580c',   // Яркий янтарный горизонт
+                sunColor: 'rgba(251, 146, 60, 0.28)',
+                sunCore: 'rgba(253, 186, 116, 0.75)',
+                cloudColor: 'rgba(254, 215, 170, 0.16)',
+                hillFar: '#361914',
+                hillNear: '#210f0c',
+                particleColor: '#fb923c', // Теплые закатные искры
+                showStars: true
+            },
+            night: {
+                skyTop: '#090d16',      // Ночное звездное небо
+                skyMid: '#131c31',      // Глубокий индиго
+                skyBottom: '#1e293b',   // Сумеречный горизонт
+                sunColor: 'rgba(186, 230, 253, 0.15)',
+                sunCore: 'rgba(224, 242, 254, 0.8)', // Луна
+                cloudColor: 'rgba(148, 163, 184, 0.08)',
+                hillFar: '#111827',
+                hillNear: '#090d14',
+                particleColor: '#a3e635', // Светлячки лаймово-золотистые
+                showStars: true
+            }
+        };
+
+        // Позиция мыши для мягкого параллакса и реакции пчёлок
+        const mouse = {
+            x: width / 2,
+            y: height / 2,
+            targetX: width / 2,
+            targetY: height / 2,
+            active: false
+        };
+
+        // Массивы объектов сцены
+        let bees = [];
+        let clouds = [];
+        let particles = [];
+        let stars = [];
+        let flowers = [];
+
+        // Настройка размеров Canvas с учетом Retina / HiDPI экранов
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            dpr = Math.min(window.devicePixelRatio || 1, 2); // Ограничиваем 2x для стабильных 60 FPS
+
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.scale(dpr, dpr);
+
+            generateFlowers();
+        }
+
+        // Класс пиксельного облака в стиле Minecraft
+        class PixelCloud {
+            constructor(randomX = true) {
+                this.reset(randomX);
+            }
+
+            reset(randomX = false) {
+                this.blockSize = Math.floor(Math.random() * 6) + 10; // Размер пиксельного блока
+                this.cols = Math.floor(Math.random() * 6) + 6;
+                this.rows = Math.floor(Math.random() * 2) + 2;
+                this.width = this.cols * this.blockSize;
+                this.x = randomX ? Math.random() * width : -this.width - 50;
+                this.y = Math.random() * (height * 0.42) + 30;
+                // Очень плавное, медленное движение
+                this.speed = (Math.random() * 0.15 + 0.08);
+                // Форма облака (ступенчатая пиксельная)
+                this.topOffset = Math.floor(Math.random() * 2) + 1;
+                this.topWidth = Math.max(2, this.cols - this.topOffset * 2);
+            }
+
+            update() {
+                this.x += this.speed;
+                if (this.x > width + 100) {
+                    this.reset(false);
+                }
+            }
+
+            draw(ctx, color, parallaxX) {
+                ctx.fillStyle = color;
+                const drawX = Math.floor(this.x + parallaxX * 0.3);
+                const drawY = Math.floor(this.y);
+
+                // Нижний широкий слой облака
+                ctx.fillRect(drawX, drawY + this.blockSize, this.cols * this.blockSize, this.blockSize);
+                // Верхний выступающий слой облака
+                ctx.fillRect(
+                    drawX + this.topOffset * this.blockSize,
+                    drawY,
+                    this.topWidth * this.blockSize,
+                    this.blockSize
+                );
+            }
+        }
+
+        // Класс стилизованной пиксельной пчелки из Minecraft
+        class MinecraftBee {
+            constructor(x, y, scale = null) {
+                this.x = x !== undefined ? x : Math.random() * width;
+                this.baseY = y !== undefined ? y : Math.random() * (height * 0.72) + height * 0.12;
+                this.y = this.baseY;
+                
+                // Размер пчелки (создает ощущение глубины: одни ближе, другие дальше)
+                this.scale = scale || (Math.random() * 0.65 + 0.65);
+                
+                // Направление полета: 1 (вправо) или -1 (влево)
+                this.dir = Math.random() > 0.5 ? 1 : -1;
+                
+                // Медленная, расслабляющая скорость полета
+                this.baseSpeed = (Math.random() * 0.35 + 0.25) * this.scale;
+                this.vx = this.baseSpeed * this.dir;
+                this.vy = 0;
+                
+                // Параметры синусоиды (плавное покачивание вверх-вниз)
+                this.waveAmp = (Math.random() * 18 + 12) * this.scale;
+                this.waveFreq = Math.random() * 0.015 + 0.01;
+                this.phase = Math.random() * Math.PI * 2;
+                
+                // Анимация взмахов крыльев
+                this.wingPhase = Math.random() * Math.PI * 2;
+                this.wingSpeed = 0.28 + Math.random() * 0.08;
+
+                // Параметры притяжения и орбиты вокруг курсора
+                this.isAttracted = false;
+                this.orbitRadius = 45 + Math.random() * 40; // Индивидуальная дистанция 45..85px
+                this.orbitAngle = Math.random() * Math.PI * 2;
+                this.orbitSpeed = (Math.random() * 0.018 + 0.014) * (Math.random() > 0.5 ? 1 : -1);
+                this.interestLevel = 0; // Плавный переход 0..1 между свободным полетом и следованием
+            }
+
+            update(time) {
+                // Плавная синусоида и взмахи крыльев
+                this.phase += this.waveFreq;
+                const sineY = Math.sin(this.phase) * this.waveAmp;
+
+                // Плавно меняем степень заинтересованности курсором (для мягких переходов)
+                const targetInterest = this.isAttracted ? 1 : 0;
+                this.interestLevel += (targetInterest - this.interestLevel) * 0.05;
+
+                // Крылышки машут чуть быстрее, когда пчелка летит за курсором
+                const currentWingSpeed = this.wingSpeed * (1 + this.interestLevel * 0.45);
+                this.wingPhase += currentWingSpeed;
+
+                if (this.isAttracted && mouse.active) {
+                    // Вращаем индивидуальную точку орбиты вокруг курсора
+                    this.orbitAngle += this.orbitSpeed;
+                    const bobbing = Math.sin(this.phase * 1.4) * 8;
+                    const targetX = mouse.x + Math.cos(this.orbitAngle) * this.orbitRadius;
+                    const targetY = mouse.y + Math.sin(this.orbitAngle) * (this.orbitRadius * 0.72) + bobbing;
+
+                    const dx = targetX - this.x;
+                    const dy = targetY - this.y;
+
+                    // Пружинистое ускорение с воздушным затуханием (без резких рывков)
+                    const spring = 0.0022;
+                    const damping = 0.91;
+
+                    this.vx = (this.vx + dx * spring) * damping;
+                    this.vy = (this.vy + dy * spring) * damping;
+
+                    // Ограничиваем максимальную скорость подлета для плавности
+                    const maxSpeed = 3.2;
+                    const speed = Math.hypot(this.vx, this.vy);
+                    if (speed > maxSpeed) {
+                        this.vx = (this.vx / speed) * maxSpeed;
+                        this.vy = (this.vy / speed) * maxSpeed;
+                    }
+
+                    this.x += this.vx;
+                    this.y += this.vy;
+
+                    // Обновляем базовую высоту, чтобы при уходе курсора пчела не прыгала
+                    this.baseY = this.y - sineY;
+
+                    // Плавно разворачиваем пчелу лицом к курсору (с небольшой мертвой зоной от дребезга)
+                    const lookDx = mouse.x - this.x;
+                    if (Math.abs(lookDx) > 8) {
+                        this.dir = lookDx > 0 ? 1 : -1;
+                    }
+
+                    // Изредка оставляем микро-частичку золотистой пыльцы при заинтересованности
+                    if (Math.random() < 0.045) {
+                        const p = new PollenParticle(
+                            this.x + (Math.random() - 0.5) * 14,
+                            this.y + (Math.random() - 0.5) * 14,
+                            true
+                        );
+                        p.vx *= 0.25;
+                        p.vy = -0.3 - Math.random() * 0.3;
+                        p.life = 35;
+                        particles.push(p);
+                    }
+                } else {
+                    // Спокойный свободный полет по синусоиде
+                    const targetVx = this.baseSpeed * this.dir;
+                    this.vx += (targetVx - this.vx) * 0.04;
+                    this.vy *= 0.9;
+
+                    this.x += this.vx;
+
+                    // Разворот при выходе за границы экрана с запасом
+                    const margin = 80;
+                    if (this.x > width + margin && this.dir === 1) {
+                        this.dir = -1;
+                    } else if (this.x < -margin && this.dir === -1) {
+                        this.dir = 1;
+                    }
+
+                    // Мягкое возвращение на синусоидальную траекторию
+                    const targetY = this.baseY + sineY;
+                    this.y += (targetY - this.y) * 0.08 + this.vy;
+                }
+            }
+
+            draw(ctx) {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                
+                // Небольшой наклон корпуса в сторону движения и вертикальной скорости
+                const speedTilt = Math.max(-0.22, Math.min(0.22, this.vy * 0.08 * this.dir));
+                const waveTilt = Math.cos(this.phase) * 0.07 * this.dir * (1 - this.interestLevel);
+                ctx.rotate(speedTilt + waveTilt);
+                ctx.scale(this.dir * this.scale, this.scale);
+
+                // Размер одного "пикселя" пчелы
+                const p = 4; 
+
+                // 1. Мягкое свечение вокруг пчелки (усиливается, если пчела заинтересована курсором)
+                const baseGlow = currentTheme === 'night' ? 0.25 : 0.14;
+                const glowAlpha = baseGlow + this.interestLevel * 0.18;
+                const glowRadius = 36 + this.interestLevel * 10;
+                const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, glowRadius);
+                grad.addColorStop(0, `rgba(251, 191, 36, ${glowAlpha})`);
+                grad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(0, 0, glowRadius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 2. Заднее крылышко (полупрозрачное, плавно машет)
+                const wingFlap = Math.sin(this.wingPhase) * 4;
+                ctx.fillStyle = 'rgba(224, 242, 254, 0.55)';
+                ctx.fillRect(-p * 1.5, -p * 3.5 + wingFlap * 0.5, p * 2.5, p * 2);
+
+                // 3. Тело пчелы (воксельный прямоугольник 7x5 пикселей)
+                // Основной медово-желтый цвет
+                ctx.fillStyle = '#FBBF24';
+                ctx.fillRect(-p * 3.5, -p * 2, p * 7, p * 5);
+
+                // Верхняя светлая спинка (объем)
+                ctx.fillStyle = '#FDE047';
+                ctx.fillRect(-p * 3.5, -p * 2, p * 7, p * 1);
+
+                // Нижняя тень брюшка
+                ctx.fillStyle = '#D97706';
+                ctx.fillRect(-p * 3.5, p * 2, p * 7, p * 1);
+
+                // 4. Темно-коричневые полоски (как в Minecraft)
+                ctx.fillStyle = '#451A03';
+                ctx.fillRect(-p * 0.5, -p * 2, p * 1.2, p * 5);
+                ctx.fillRect(-p * 2.8, -p * 2, p * 1.2, p * 5);
+
+                // 5. Жало сзади
+                ctx.fillStyle = '#290F02';
+                ctx.fillRect(-p * 4.2, 0, p * 0.8, p * 1);
+
+                // 6. Милые глазки (смотрят вправо, т.к. scale(this.dir) отзеркалит при полете влево)
+                ctx.fillStyle = '#1E293B';
+                ctx.fillRect(p * 2.3, -p * 0.8, p * 1.2, p * 2);
+                // Голубой блик в глазах (фирменная деталь пчел из Minecraft!)
+                ctx.fillStyle = '#38BDF8';
+                ctx.fillRect(p * 2.8, -p * 0.8, p * 0.7, p * 0.8);
+
+                // 7. Усики спереди
+                ctx.fillStyle = '#451A03';
+                ctx.fillRect(p * 3.5, -p * 1.8, p * 1.2, p * 0.7);
+                ctx.fillRect(p * 3.5, p * 0.5, p * 1.2, p * 0.7);
+
+                // 8. Лапки снизу
+                ctx.fillRect(-p * 1.5, p * 3, p * 0.8, p * 0.8);
+                ctx.fillRect(p * 0.8, p * 3, p * 0.8, p * 0.8);
+
+                // 9. Переднее крылышко (ярче и выше)
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+                ctx.fillRect(-p * 0.8, -p * 3.8 - wingFlap * 0.7, p * 2.8, p * 2.2);
+                ctx.strokeStyle = 'rgba(186, 230, 253, 0.6)';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(-p * 0.8, -p * 3.8 - wingFlap * 0.7, p * 2.8, p * 2.2);
+
+                ctx.restore();
+            }
+        }
+
+        // Класс золотистых частиц пыльцы / светлячков
+        class PollenParticle {
+            constructor(x, y, burst = false) {
+                this.x = x !== undefined ? x : Math.random() * width;
+                this.y = y !== undefined ? y : Math.random() * height;
+                this.size = Math.floor(Math.random() * 3) + 2; // Квадратные пиксельные частицы
+                this.vx = burst ? (Math.random() - 0.5) * 3.5 : (Math.random() - 0.5) * 0.3;
+                this.vy = burst ? (Math.random() - 0.5) * 3.5 : -(Math.random() * 0.35 + 0.1);
+                this.alpha = Math.random() * 0.6 + 0.3;
+                this.pulseSpeed = Math.random() * 0.04 + 0.02;
+                this.pulsePhase = Math.random() * Math.PI * 2;
+                this.burst = burst;
+                this.life = burst ? 60 + Math.random() * 30 : Infinity;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.pulsePhase += this.pulseSpeed;
+
+                if (this.burst) {
+                    this.vx *= 0.95;
+                    this.vy *= 0.95;
+                    this.life--;
+                    this.alpha = Math.max(0, this.life / 80);
+                } else {
+                    // Мягкое зацикливание по краям экрана
+                    if (this.y < -10) this.y = height + 10;
+                    if (this.x < -10) this.x = width + 10;
+                    if (this.x > width + 10) this.x = -10;
+                }
+            }
+
+            draw(ctx, color) {
+                const currentAlpha = this.burst 
+                    ? this.alpha 
+                    : this.alpha * (0.6 + 0.4 * Math.sin(this.pulsePhase));
+                
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, Math.min(1, currentAlpha));
+                ctx.fillStyle = color;
+                ctx.fillRect(Math.floor(this.x), Math.floor(this.y), this.size, this.size);
+                ctx.restore();
+            }
+        }
+
+        // Генерация пиксельных цветов и ульев на нижней лужайке
+        function generateFlowers() {
+            flowers = [];
+            const flowerColors = ['#FBBF24', '#F87171', '#38BDF8', '#F472B6', '#FEF08A'];
+            const count = Math.floor(width / 45);
+            for (let i = 0; i < count; i++) {
+                flowers.push({
+                    x: (i * 45) + Math.random() * 25,
+                    color: flowerColors[Math.floor(Math.random() * flowerColors.length)],
+                    height: Math.floor(Math.random() * 6) + 8,
+                    isHive: i % 9 === 4 // Каждый 9-й элемент — уютный пиксельный улей
+                });
+            }
+        }
+
+        // Инициализация всех элементов сцены
+        function initScene() {
+            resizeCanvas();
+
+            // Создаем облака
+            clouds = [];
+            for (let i = 0; i < 6; i++) {
+                clouds.push(new PixelCloud(true));
+            }
+
+            // Создаем пчелок (оптимальное количество для экрана)
+            bees = [];
+            const beeCount = width < 640 ? 7 : 12;
+            for (let i = 0; i < beeCount; i++) {
+                bees.push(new MinecraftBee());
+            }
+
+            // Создаем частицы пыльцы
+            particles = [];
+            const particleCount = width < 640 ? 35 : 65;
+            for (let i = 0; i < particleCount; i++) {
+                particles.push(new PollenParticle());
+            }
+
+            // Создаем звезды для ночного и закатного режимов
+            stars = [];
+            for (let i = 0; i < 60; i++) {
+                stars.push({
+                    x: Math.random() * width,
+                    y: Math.random() * (height * 0.55),
+                    size: Math.random() > 0.8 ? 3 : 2,
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        // Отрисовка пиксельной лужайки внизу экрана
+        function drawMeadow(ctx, theme, parallaxX) {
+            const groundBaseY = height - 28;
+            const block = 12;
+
+            // Дальний пиксельный холм (параллакс)
+            ctx.fillStyle = theme.hillFar;
+            for (let x = -block * 4; x < width + block * 4; x += block) {
+                const wave = Math.sin((x + parallaxX * 0.4) * 0.008) * 18 + Math.cos((x + parallaxX * 0.4) * 0.02) * 8;
+                const hillY = Math.floor((groundBaseY - 22 + wave) / 4) * 4;
+                ctx.fillRect(x, hillY, block, height - hillY);
+            }
+
+            // Ближний пиксельный холм
+            ctx.fillStyle = theme.hillNear;
+            for (let x = -block * 4; x < width + block * 4; x += block) {
+                const wave = Math.cos((x + parallaxX * 0.8) * 0.01) * 10;
+                const hillY = Math.floor((groundBaseY - 6 + wave) / 4) * 4;
+                ctx.fillRect(x, hillY, block, height - hillY);
+            }
+
+            // Цветы и ульи на переднем плане
+            flowers.forEach(item => {
+                const drawX = Math.floor(item.x + parallaxX * 0.8);
+                const wave = Math.cos((item.x + parallaxX * 0.8) * 0.01) * 10;
+                const baseY = Math.floor((groundBaseY - 6 + wave) / 4) * 4;
+
+                if (item.isHive) {
+                    // Рисуем пиксельный пчелиный улей
+                    const hw = 20;
+                    const hh = 22;
+                    ctx.fillStyle = '#D97706';
+                    ctx.fillRect(drawX - hw / 2, baseY - hh, hw, hh);
+                    // Полоски улья
+                    ctx.fillStyle = '#92400E';
+                    ctx.fillRect(drawX - hw / 2, baseY - hh + 5, hw, 3);
+                    ctx.fillRect(drawX - hw / 2, baseY - hh + 13, hw, 3);
+                    // Леток (вход в улей) с теплым медовым свечением
+                    ctx.fillStyle = currentTheme === 'night' ? '#FDE047' : '#451A03';
+                    ctx.fillRect(drawX - 3, baseY - 11, 6, 5);
+                } else {
+                    // Стебелек
+                    ctx.fillStyle = '#15803D';
+                    ctx.fillRect(drawX, baseY - item.height, 3, item.height);
+                    // Бутон цветка
+                    ctx.fillStyle = item.color;
+                    ctx.fillRect(drawX - 2, baseY - item.height - 4, 7, 5);
+                }
+            });
+        }
+
+        // Главный цикл рендеринга (60 FPS)
+        function animate(time) {
+            // Плавная интерполяция позиции мыши
+            mouse.x += (mouse.targetX - mouse.x) * 0.06;
+            mouse.y += (mouse.targetY - mouse.y) * 0.06;
+            const parallaxX = (mouse.x - width / 2) * -0.03;
+
+            const theme = themes[currentTheme];
+
+            // 1. Градиентное небо
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+            skyGrad.addColorStop(0, theme.skyTop);
+            skyGrad.addColorStop(0.65, theme.skyMid);
+            skyGrad.addColorStop(1, theme.skyBottom);
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            // 2. Звезды (если закат или ночь)
+            if (theme.showStars) {
+                stars.forEach(star => {
+                    const alpha = (currentTheme === 'night' ? 0.75 : 0.3) * (0.5 + 0.5 * Math.sin(time * 0.002 + star.phase));
+                    ctx.fillStyle = `rgba(254, 249, 195, ${alpha})`;
+                    ctx.fillRect(star.x + parallaxX * 0.1, star.y, star.size, star.size);
+                });
+            }
+
+            // 3. Пиксельное Солнце / Луна в правом верхнем углу
+            const sunX = width * 0.8 + parallaxX * 0.2;
+            const sunY = height * 0.2;
+            ctx.fillStyle = theme.sunColor;
+            ctx.fillRect(sunX - 44, sunY - 44, 88, 88);
+            ctx.fillStyle = theme.sunCore;
+            ctx.fillRect(sunX - 28, sunY - 28, 56, 56);
+
+            // 4. Облака
+            clouds.forEach(cloud => {
+                cloud.update();
+                cloud.draw(ctx, theme.cloudColor, parallaxX);
+            });
+
+            // 5. Лужайка с ульями и цветами внизу
+            drawMeadow(ctx, theme, parallaxX);
+
+            // 6. Частицы пыльцы и светлячки
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.update();
+                p.draw(ctx, theme.particleColor);
+                if (p.burst && p.life <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+
+            // 7. Определяем до 5 ближайших пчёлок в радиусе 300px от курсора
+            const attractRadius = 300;
+            const maxAttractedBees = 5;
+            bees.forEach(bee => {
+                bee.isAttracted = false;
+            });
+
+            if (mouse.active) {
+                const nearbyBees = bees
+                    .map(bee => ({
+                        bee,
+                        dist: Math.hypot(bee.x - mouse.x, bee.y - mouse.y)
+                    }))
+                    .filter(item => item.dist <= attractRadius)
+                    .sort((a, b) => a.dist - b.dist)
+                    .slice(0, maxAttractedBees);
+
+                nearbyBees.forEach(item => {
+                    item.bee.isAttracted = true;
+                });
+            }
+
+            // Обновляем и отрисовываем пчёлок (сортируем копию по размеру для эффекта глубины)
+            bees.forEach(bee => bee.update(time));
+            [...bees]
+                .sort((a, b) => a.scale - b.scale)
+                .forEach(bee => bee.draw(ctx));
+
+            requestAnimationFrame(animate);
+        }
+
+        /**
+         * ============================================================================
+         * 2. ОБРАБОТЧИКИ СОБЫТИЙ И ИНТЕРАКТИВ UI
+         * ============================================================================
+         */
+        window.addEventListener('resize', resizeCanvas);
+
+        window.addEventListener('mousemove', (e) => {
+            mouse.targetX = e.clientX;
+            mouse.targetY = e.clientY;
+            mouse.active = true;
+        });
+
+        // Когда курсор покидает окно браузера, пчёлки возвращаются к спокойному полёту
+        document.addEventListener('mouseleave', () => {
+            mouse.active = false;
+        });
+
+        window.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) {
+                mouse.targetX = e.touches[0].clientX;
+                mouse.targetY = e.touches[0].clientY;
+                mouse.active = true;
+            }
+        }, { passive: true });
+
+        window.addEventListener('touchend', () => {
+            mouse.active = false;
+        }, { passive: true });
+
+        // Клик по фону создает вспышку пыльцы и иногда новую пчелку
+        window.addEventListener('click', (e) => {
+            // Игнорируем клики по кнопкам, ссылкам и полям ввода
+            if (e.target.closest('button, a, input, select, form')) return;
+
+            // Вспышка золотистой пыльцы в месте клика
+            for (let i = 0; i < 14; i++) {
+                particles.push(new PollenParticle(e.clientX, e.clientY, true));
+            }
+
+            // Добавляем новую пчелку (максимум 22 на экране для сохранения плавности)
+            if (bees.length < 22) {
+                bees.push(new MinecraftBee(e.clientX, e.clientY));
+            } else {
+                // Заменяем самую старую пчелку
+                bees.shift();
+                bees.push(new MinecraftBee(e.clientX, e.clientY));
+            }
+        });
+
+        // Переключение времени суток
+        function setTimeOfDay(themeKey) {
+            currentTheme = themeKey;
+
+            // Обновляем стили кнопок переключателя
+            document.querySelectorAll('.time-btn').forEach(btn => {
+                btn.classList.remove('bg-amber-500', 'text-stone-950', 'shadow-md');
+                btn.classList.add('text-amber-200/80');
+            });
+
+            const activeBtn = document.getElementById(`btn-${themeKey}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('text-amber-200/80');
+                activeBtn.classList.add('bg-amber-500', 'text-stone-950', 'shadow-md');
+            }
+
+            const names = {
+                morning: 'Утренний рассвет на пасеке',
+                sunset: 'Тёплый янтарный закат',
+                night: 'Звёздная ночь со светлячками'
+            };
+            showToast('Атмосфера изменена', names[themeKey]);
+        }
+
+        // Выпустить стайку пчел по кнопке
+        function spawnBeeBurst() {
+            const centerX = width / 2;
+            const centerY = height / 2;
+            for (let i = 0; i < 3; i++) {
+                if (bees.length >= 24) bees.shift();
+                bees.push(new MinecraftBee(
+                    centerX + (Math.random() - 0.5) * 120,
+                    centerY + (Math.random() - 0.5) * 80
+                ));
+            }
+            for (let i = 0; i < 20; i++) {
+                particles.push(new PollenParticle(centerX, centerY, true));
+            }
+            showToast('Бззз!', 'Новые пчёлки вылетели на лужайку');
+        }
+
+        // Копирование IP сервера в буфер обмена (через безопасный execCommand)
+        function copyServerIP() {
+            const ip = 'play.honeycraft.ru';
+            const tempInput = document.createElement('input');
+            tempInput.value = ip;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                showToast('IP скопирован!', `Адрес ${ip} готов к вставке в Minecraft`);
+            } catch (err) {
+                showToast('IP сервера', ip);
+            }
+            document.body.removeChild(tempInput);
+        }
+
+        // Показ кастомного уведомления (Toast)
+        let toastTimeout;
+        function showToast(title, message) {
+            const toast = document.getElementById('toast-notification');
+            document.getElementById('toast-title').textContent = title;
+            document.getElementById('toast-message').textContent = message;
+
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 3200);
+        }
+
+        // Обработка формы заявки в вайтлист
+        function handleWhitelistSubmit(event) {
+            event.preventDefault();
+            const nick = document.getElementById('mc-nick').value.trim();
+            if (!nick) return;
+
+            document.getElementById('whitelist-form').classList.add('hidden');
+            document.getElementById('whitelist-success').classList.remove('hidden');
+            showToast('Заявка отправлена!', `Ждём тебя в игре, ${nick}!`);
+        }
+
+        function resetWhitelistForm() {
+            document.getElementById('whitelist-form').reset();
+            document.getElementById('whitelist-success').classList.add('hidden');
+            document.getElementById('whitelist-form').classList.remove('hidden');
+        }
+
+        // Плавное живое колебание счетчика игроков онлайн
+        setInterval(() => {
+            const counter = document.getElementById('online-counter');
+            if (counter) {
+                const current = parseInt(counter.textContent, 10);
+                const delta = Math.floor(Math.random() * 3) - 1; // -1, 0 или +1
+                const next = Math.max(128, Math.min(165, current + delta));
+                counter.textContent = next;
+            }
+        }, 5000);
+
+        // Запуск анимации после полной загрузки страницы
+        window.onload = function() {
+            initScene();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
